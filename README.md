@@ -2,6 +2,10 @@
 
 **[Try it live](https://sidak-kaur.github.io/uncrackd/)**
 
+| A strong password | A leaked password |
+|---|---|
+| ![A random password rated Very strong, with every ring of the green shield lit](screenshots/very-strong.jpg) | ![A common password marked Leaked, with a red shield and a warning not to use it](screenshots/leaked.jpg) |
+
 A small project that estimates how hard a password is to guess. It comes in two versions that give the same ratings:
 
 - **A webpage** with a dark cybersecurity look. An animated shield gets stronger as your password does.
@@ -89,6 +93,7 @@ The page picks 16 characters using the browser's secure random generator, `crypt
 |---|---|
 | `index.html` | The webpage: layout, styles and code |
 | `words.js` | The word list, for the webpage |
+| `screenshots/` | The pictures in this README |
 | `python/password_checker.py` | The Python script |
 | `python/test_password_checker.py` | Tests for the script |
 | `python/words.txt` | The word list, for the script |
