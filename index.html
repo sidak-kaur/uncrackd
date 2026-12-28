@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Password strength checker</title>
+<meta name="claude:search" content="A dark, cybersecurity-styled password strength checker. Type a password and watch an animated hexagon shield switch on ring by ring while simulated guesses attack it, with a rating, a strength meter and tips to improve it. It can also check for leaked passwords and generate a strong one. Also known as a password meter or password tester.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#04090f;--panel:#0a1520;--line:#1b3546;--ink:#e4f6fb;--soft:#93b0bd;--cyan:#35e4ff;--mood:#35e4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Chakra Petch",system-ui,sans-serif;overflow-x:clip}
+[data-r=WEAK],[data-r=LEAKED]{--mood:#ff4f6e}
+[data-r=MODERATE]{--mood:#ffb938}
+[data-r=STRONG]{--mood:#35e4ff}
+[data-r="VERY STRONG"]{--mood:#46ffa6}
+h1,h2,p,ul,figure{margin:0;padding:0}
+h1{font-size:clamp(33px,4.6vw,52px);line-height:1.06;font-weight:700;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin-bottom:14px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.band{position:relative;padding:clamp(26px,4vw,48px) max(5vw,18px,calc((100% - 1160px)/2))}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:16px 4vw;align-items:center;overflow:hidden;isolation:isolate;
+ background:radial-gradient(circle at 76% 45%,#0b2a3b,#04090f 62%)}
+/* Floor grid that keeps rolling towards you */
+.grid{position:absolute;z-index:-1;inset:55% -60% -10%;transform:perspective(420px) rotateX(62deg);transform-origin:50% 0;overflow:hidden;
+ -webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%)}
+.grid::before{content:"";position:absolute;inset:-64px 0 0;background:linear-gradient(#1d6a82 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,#1d6a82 1px,transparent 1px) 0 0/64px 64px;opacity:.55;animation:roll 3.2s linear infinite}
+@keyframes roll{to{transform:translateY(64px)}}
+
+.intro{margin:12px 0 22px;max-width:46ch;color:#b9d3dd}
+.card{position:relative;overflow:hidden;background:#0a1520e8;border:1px solid var(--line);padding:clamp(18px,3vw,26px);
+ clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
+/* A scan line sweeps the panel each time you type */
+.card::after{content:"";position:absolute;inset:0 0 auto;height:90px;pointer-events:none;opacity:0;transform:translateY(-100px);
+ background:linear-gradient(transparent,color-mix(in srgb,var(--mood) 26%,transparent));border-bottom:2px solid var(--mood)}
+.card.scan::after{animation:scan .75s ease-out}
+@keyframes scan{0%{opacity:1;transform:translateY(-90px)}80%{opacity:.8}100%{opacity:0;transform:translateY(420px)}}
+label{display:block;font-weight:600;margin-bottom:8px}
+.field{display:flex;background:#03070c;border:1px solid #3b6a80;transition:border-color .3s,box-shadow .3s}
+.field:focus-within{border-color:var(--mood);box-shadow:0 0 0 1px var(--mood),0 0 26px color-mix(in srgb,var(--mood) 35%,transparent)}
+input{flex:1;border:0;background:none;outline:0;font:600 18px "JetBrains Mono",ui-monospace,monospace;color:var(--ink);caret-color:var(--mood);padding:14px 0 14px 16px}
+input::placeholder{color:#7d9aa8;font-weight:400}
+button{font:600 15px "Chakra Petch",system-ui,sans-serif;color:var(--cyan);cursor:pointer;min-height:44px;border:0;padding:0 16px;background:none;transition:background .2s,color .2s}
+button:hover{background:var(--cyan);color:#04121a}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.verdict{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;margin:20px 0 10px}
+#rating{font-size:30px;line-height:1.15;font-weight:700;color:var(--mood);text-shadow:0 0 22px color-mix(in srgb,var(--mood) 55%,transparent);transition:color .3s}
+#bits{color:var(--soft);font-size:15px}
+#meter{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;height:18px}
+#meter i{background:#142735;transform:skewX(-18deg);transition:background .2s,box-shadow .2s;transition-delay:calc(var(--n)*14ms)}
+#meter .on{background:var(--mood);box-shadow:0 0 10px color-mix(in srgb,var(--mood) 60%,transparent)}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;color:var(--soft);font-size:15px}
+.try button{border:1px solid #2a5468;margin:0 4px 4px 0}
+
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.tools button{flex:1 1 180px;background:#12384a;border:1px solid var(--cyan)}
+.tools button:hover{background:var(--cyan)}
+.tools button:disabled{opacity:.5;cursor:default;background:#12384a;color:var(--cyan)}
+#note{font-size:16px;margin-top:12px}
+#note:empty{display:none}
+#note.bad{color:#ff8298}
+#note.good{color:#46ffa6}
+
+figure{text-align:center}
+canvas{display:block;width:100%;height:clamp(300px,42vw,470px)}
+figcaption{font-weight:600;color:var(--mood);min-height:27px;transition:color .3s}
+
+.results{background:var(--panel);border-block:1px solid var(--line);display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:34px 5vw}
+ul{list-style:none}
+#types li{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+#types li:last-child{border:0}
+#types b{margin-left:auto;font-weight:400;font-size:15px;color:var(--soft)}
+#types i{width:16px;height:18px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#294555;transition:background .3s,transform .4s}
+#types .on i{background:#46ffa6;transform:rotate(180deg)}
+#types .on b{color:#46ffa6}
+#tips li{background:#0f2130;padding:13px 18px;margin-bottom:10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);animation:in .35s ease-out}
+@keyframes in{from{transform:translateX(18px)}}
+
+.foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 5vw}
+.foot a{color:var(--cyan)}.foot p+p{margin-top:12px}
+.foot p{max-width:60ch;color:#b9d3dd}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:680px){
+ .hero,.results,.foot{grid-template-columns:minmax(0,1fr)}
+ canvas{height:270px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-r="">
+<main>
+<section class="band hero">
+  <div class="grid" aria-hidden="true"></div>
+  <div>
+    <h1 id="title" aria-label="Can your password survive an attack?">Can your password survive an attack?</h1>
+    <p class="intro">Type one in to raise your shield. The harder your password is to guess, the more rings switch on.</p>
+    <div class="card" id="card">
+      <label for="pw">Your password</label>
+      <div class="field">
+        <input id="pw" type="password" placeholder="Start typing" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true">
+        <button id="show" type="button" aria-pressed="false" aria-controls="pw">Show</button>
+      </div>
+      <div class="verdict"><p id="rating" aria-hidden="true">Shield offline</p><p id="bits" class="mono"></p></div>
+      <p id="status" class="sr" role="status"></p>
+      <div id="meter" aria-hidden="true"></div>
+      <div class="tools">
+        <button id="leak" type="button">Check for leaks</button>
+        <button id="make" type="button">Generate a strong one</button>
+      </div>
+      <p id="note" role="status"></p>
+      <div class="try"><span>Or try an example:</span><span id="examples"></span></div>
+    </div>
+  </div>
+  <figure>
+    <canvas id="core" aria-hidden="true"></canvas>
+    <figcaption id="cap">Waiting for a password</figcaption>
+  </figure>
+</section>
+
+<section class="band results">
+  <div><h2>What’s inside</h2><ul id="types"></ul></div>
+  <div><h2>How to make it stronger</h2><ul id="tips"></ul></div>
+</section>
+</main>
+<footer class="band foot">
+  <div><h2>Your password never leaves your device</h2><p>It is rated right here in your browser and never saved. What you type stays hidden unless you press Show. The attack above is only an animation.</p><p>The leak check runs only when you press its button. It scrambles your password into a 40-character code and sends just the first 5 characters to <a href="https://haveibeenpwned.com/Passwords">Have I Been Pwned</a>. Many passwords share those 5, so the service can’t tell which one is yours.</p></div>
+  <div><h2>What the rating means</h2><p>It is an estimate of how hard the password is to guess. Common words, names, keyboard patterns, repeats and dates count for very little. A strong password can still have been leaked, so check for leaks too, and use each one for a single account.</p></div>
+</footer>
+
+<script src="words.js"></script>
+<script>
+{
+// ---- Rules, the same as password_checker.py ----
+const RULES = {
+  minLength: 8,
+  recommendedLength: 12,
+  ratings: [[90, "VERY STRONG"], [65, "STRONG"], [40, "MODERATE"], [0, "WEAK"]],
+  otherLettersPool: 50,
+  words: ["123", "abc123", "access", "admin", "baseball", "batman", "charlie", "computer", "dragon", "flower", "football", "freedom", "hello", "iloveyou", "letmein", "login", "master", "michael", "monkey", "passw", "password", "pokemon", "princess", "secret", "shadow", "summer", "sunshine", "superman", "trustno1", "welcome", "whatever", "winter"],
+  sequences: ["abcdefghijklmnopqrstuvwxyz", "01234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm", "!@#$%^&*()", "1qaz2wsx3edc4rfv5tgb6yhn7ujm", "!qaz@wsx#edc$rfv%tgb^yhn&ujm", "qazwsxedcrfvtgbyhnujm", "1q2w3e4r5t6y7u8i9o0p", "q1w2e3r4t5y6u7i8o9p0"],
+  sequenceLength: 4,
+  leet: [{"@": "a", "4": "a", "3": "e", "0": "o", "1": "i", "$": "s", "5": "s", "!": "i", "7": "t"}, {"@": "a", "4": "a", "3": "e", "0": "o", "1": "l", "$": "s", "5": "s", "!": "i", "7": "t"}],
+  extraDigits: "²³¹፩፪፫፬፭፮፯፰፱᧚⁰⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉①②③④⑤⑥⑦⑧⑨⑴⑵⑶⑷⑸⑹⑺⑻⑼⒈⒉⒊⒋⒌⒍⒎⒏⒐⓪⓵⓶⓷⓸⓹⓺⓻⓼⓽⓿❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈➊➋➌➍➎➏➐➑➒𐩀𐩁𐩂𐩃𐹠𐹡𐹢𐹣𐹤𐹥𐹦𐹧𐹨𑁒𑁓𑁔𑁕𑁖𑁗𑁘𑁙𑁚🄀🄁🄂🄃🄄🄅🄆🄇🄈🄉🄊",
+  separators: " -_.",
+  advice: {"words": "Avoid common passwords and words, even reversed or with swaps like '@' for 'a'.", "sequences": "Avoid sequences like '1234', 'abcd' or 'qwerty'.", "repeats": "Avoid repeated characters or chunks like 'aaa' or 'xyzxyz'.", "dates": "Avoid years and dates, which are easy to guess."},
+};
+
+const DIGIT = new RegExp(`[\\p{Nd}${RULES.extraDigits}]`, 'u');
+const REPEAT = /(.{1,2}?)\1{2,}|(.{3,20}?)\2+/gsu;
+const YEAR = '(?:19|20)\\p{Nd}\\p{Nd}';
+const DAY_MONTH = '(?:[12]\\p{Nd}|3[01]|0?[1-9])[\\-/. ]?(?:[12]\\p{Nd}|3[01]|0?[1-9])';
+const DATE = new RegExp(`${DAY_MONTH}[\\-/. ]?${YEAR}|${YEAR}[\\-/. ]?${DAY_MONTH}|${YEAR}`, 'gu');
+const reverse = s => [...s].reverse().join('');
+const SPELLINGS = [...new Set(RULES.words.flatMap(w => [w, reverse(w)]))];
+const RUNS = RULES.sequences.flatMap(s => [s, reverse(s)]);
+
+// Rarer words take more guesses, so they add more bits.
+const WORD_BITS = new Map((typeof WORDS === 'undefined' ? '' : WORDS).split(' ').map((w, i) => [w, Math.log2(i + 2)]));
+const LONGEST_WORD = Math.max(...[...WORD_BITS.keys()].map(w => w.length));
+const swaps = lower => RULES.leet.map(t => [...lower].map(c => t[c] ?? c).join(''));
+
+function toLower(chars) {
+  // One slot per character, so positions line up even with emoji.
+  const stand = new Map();
+  return chars.map(c => {
+    const l = c.toLowerCase(), one = [...l].length === 1 ? l : c;
+    if (one.length === 1) return one;
+    if (!stand.has(one)) stand.set(one, String.fromCharCode(0xE000 + stand.size));
+    return stand.get(one);
+  }).join('');
+}
+
+function findPredictableParts(lower) {
+  const ignored = new Set(), advice = [];
+  const record = (spans, message) => {
+    if (!spans.length) return;
+    advice.push(message);
+    for (const [start, end] of spans) for (let i = start; i < end; i++) ignored.add(i);
+  };
+
+  // In each match the first character still counts; the rest is guessable.
+  const texts = new Set([lower, ...swaps(lower)]);
+  const words = [];
+  for (const text of texts) for (const w of SPELLINGS)
+    for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + w.length)) words.push([i + 1, i + w.length]);
+  record(words, RULES.advice.words);
+
+  const n = RULES.sequenceLength, runs = [];
+  for (let i = 0; i + n <= lower.length; i++)
+    if (RUNS.some(run => run.includes(lower.slice(i, i + n)))) runs.push([i + 1, i + n]);
+  record(runs, RULES.advice.sequences);
+
+  record([...lower.matchAll(REPEAT)].map(m => [m.index + (m[1] || m[2]).length, m.index + m[0].length]), RULES.advice.repeats);
+  record([...lower.matchAll(DATE)].map(m => [m.index + 1, m.index + m[0].length]), RULES.advice.dates);
+  // Once one word separator is known, the same one again adds nothing.
+  for (const sep of RULES.separators)
+    [...lower].flatMap((c, i) => c === sep ? [i] : []).slice(1).forEach(i => ignored.add(i));
+  return [ignored, advice];
+}
+
+// Finds the cheapest way to build the password from single characters and
+// listed words, because that is how an attacker would try to guess it.
+function estimateBits(chars, lower, ignored, bitsPerCharacter) {
+  const swapped = swaps(lower);
+  const changed = chars.map(c => { const l = c.toLowerCase(); return l !== c && [...l].length === 1; });
+  // best[i] is [bits, words used] for the first i characters.
+  const best = [[0, 0]];
+  for (let end = 1; end <= chars.length; end++) {
+    let [bits, words] = best[end - 1];
+    if (!ignored.has(end - 1)) bits += bitsPerCharacter;
+    for (let start = Math.max(0, end - LONGEST_WORD); start < end - 2; start++) {
+      // Three letters often match by chance, so they must stand alone.
+      if (end - start === 3 && [chars[start - 1], chars[end]].some(c => c && /\p{L}/u.test(c))) continue;
+      const plain = lower.slice(start, end);
+      const capitals = changed.slice(start, end).includes(true) ? 1 : 0;
+      // Capitals, swaps and reversing each add one bit: used or not.
+      for (const [spelling, disguise] of [[plain, 0], [reverse(plain), 1], ...swapped.map(t => [t.slice(start, end), 1])]) {
+        if (!WORD_BITS.has(spelling)) continue;
+        const b = best[start][0] + WORD_BITS.get(spelling) + capitals + disguise, w = best[start][1] + 1;
+        if (b < bits || (b === bits && w < words)) [bits, words] = [b, w];
+      }
+    }
+    best.push([bits, words]);
+  }
+  const [bits, words] = best[chars.length];
+  return [bits, words > 0];
+}
+
+function checkPassword(password) {
+  const chars = [...password], any = re => chars.some(c => re.test(c));
+  const characters = {
+    'Lowercase letters': any(/\p{Lowercase}/u),
+    'Uppercase letters': any(/\p{Uppercase}/u),
+    'Numbers': any(DIGIT),
+    'Special characters': any(/[^\p{L}\p{N}]/u),
+  };
+  let pool = [26, 26, 10, 33].reduce((sum, size, i) => sum + (Object.values(characters)[i] ? size : 0), 0);
+  // Letters with no upper or lower case, such as Chinese, Hindi or Arabic.
+  if (chars.some(c => /\p{L}/u.test(c) && !/[\p{Lowercase}\p{Uppercase}]/u.test(c))) pool += RULES.otherLettersPool;
+
+  const lower = toLower(chars);
+  const [ignored, suggestions] = findPredictableParts(lower);
+  const [bits, hasWords] = estimateBits(chars, lower, ignored, Math.log2(Math.max(pool, 2)));
+  const rating = chars.length < RULES.minLength ? 'WEAK' : RULES.ratings.find(([min]) => bits >= min)[1];
+
+  if (chars.length < RULES.recommendedLength)
+    suggestions.unshift(`Use at least ${RULES.recommendedLength} characters. Five or more unrelated words work well.`);
+  if (rating === 'WEAK' || rating === 'MODERATE') {
+    if (hasWords) suggestions.push('Names and everyday words are easy to guess. Use five or more unrelated ones, or mix in random characters.');
+    const missing = Object.keys(characters).filter(k => !characters[k]).map(k => k.toLowerCase());
+    if (missing.length) suggestions.push(`Make it longer, or add ${missing.join(', ')}.`);
+    else if (!suggestions.length) suggestions.push('Make it longer.');
+  }
+  return { length: chars.length, characters, bits, rating, suggestions };
+}
+
+// ---- Leaked password check, using Have I Been Pwned ----
+// The password is turned into a 40-character code (its SHA-1 hash). Only the
+// first 5 characters are sent. The service replies with the rest of every
+// leaked code that starts that way, and the matching happens here.
+const LEAK_URL = 'https://api.pwnedpasswords.com/range/';
+
+async function sha1(text) {
+  const bytes = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+// Returns how many times the password appears in known leaks.
+async function countLeaks(password) {
+  const hash = await sha1(password);
+  const start = hash.slice(0, 5), rest = hash.slice(5);
+  // Add-Padding mixes in fake lines (count 0), which hides how long the reply is.
+  const reply = await fetch(LEAK_URL + start, { headers: { 'Add-Padding': 'true' }, signal: AbortSignal.timeout(10000) });
+  if (!reply.ok) throw new Error('Leak service replied ' + reply.status);
+  for (const line of (await reply.text()).split('\n')) {
+    const [ending, count] = line.trim().split(':');
+    if (ending === rest) return Number(count);
+  }
+  return 0;
+}
+
+// ---- Strong password generator ----
+// Letters and numbers that look alike (I, l, 1, O, 0) are left out.
+const SETS = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+?'];
+const NEW_LENGTH = 16;
+
+// A fair random whole number from 0 to max - 1, from the browser's secure generator.
+function randomBelow(max) {
+  const box = new Uint8Array(1), limit = 256 - 256 % max;
+  do crypto.getRandomValues(box); while (box[0] >= limit);
+  return box[0] % max;
+}
+
+function generatePassword() {
+  const all = SETS.join('');
+  while (true) {
+    const password = Array.from({ length: NEW_LENGTH }, () => all[randomBelow(all.length)]).join('');
+    // Try again in the rare case that a character type is missing or it rates lower.
+    const hasEveryType = SETS.every(set => [...set].some(c => password.includes(c)));
+    if (hasEveryType && checkPassword(password).rating === 'VERY STRONG') return password;
+  }
+}
+
+// ---- Page ----
+const $ = id => document.getElementById(id);
+const pw = $('pw'), show = $('show');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const LOOK = {
+  '': ['Shield offline', 'Waiting for a password', 0],
+  'WEAK': ['Weak', 'Guesses are getting straight through', 1],
+  'MODERATE': ['Moderate', 'The shield still has gaps', 2],
+  'STRONG': ['Strong', 'The shield is holding', 3],
+  'LEAKED': ['Leaked', 'Attackers already have this one', 1],
+  'VERY STRONG': ['Very strong', 'Every ring is up', 4],
+};
+const EXAMPLES = [['A weak one', 'P@ssw0rd123!'], ['A strong one', 'xK9#mQ2$vL7@pZ!4']];
+const GLYPHS = '01#$%&@<>/{}[]*+=?ABCDEFX';
+const glyph = () => GLYPHS[Math.random() * GLYPHS.length | 0];
+
+// Text that decodes itself, one letter at a time.
+const jobs = new Map();
+function decode(el, text, ms = 420) {
+  if (el.dataset.text === text) return;
+  el.dataset.text = text;
+  cancelAnimationFrame(jobs.get(el));
+  if (calm.matches) { el.textContent = text; return; }
+  const t0 = performance.now();
+  const step = now => {
+    const n = Math.min(1, Math.max(0, now - t0) / ms) * text.length;
+    el.textContent = [...text].map((c, i) => i < n || c === ' ' ? c : glyph()).join('');
+    if (n < text.length) jobs.set(el, requestAnimationFrame(step));
+  };
+  jobs.set(el, requestAnimationFrame(step));
+}
+
+$('meter').innerHTML = Array.from({ length: 20 }, (_, i) => `<i style="--n:${i}"></i>`).join('');
+let lastTips = '', example = false, leaked = false;
+
+function render() {
+  const typed = pw.value !== '';
+  const r = checkPassword(pw.value);
+  const state = !typed ? '' : leaked ? 'LEAKED' : r.rating;
+  const [name, caption, level] = LOOK[state];
+  document.body.dataset.r = state;
+  decode($('rating'), name);
+  if ($('status').textContent !== name) $('status').textContent = name;
+  $('cap').textContent = caption;
+  $('bits').textContent = typed ? `about ${Math.round(r.bits)} bits` : '';
+  let filled = Math.min(20, Math.round(r.bits / RULES.ratings[0][0] * 20));
+  if (r.rating === 'WEAK') filled = Math.min(filled, 8);
+  if (typed) filled = Math.max(filled, 1); else filled = 0;
+  [...$('meter').children].forEach((bar, i) => bar.classList.toggle('on', i < filled));
+
+  $('types').innerHTML =
+    `<li class="${r.length >= RULES.recommendedLength ? 'on' : ''}"><i></i>Length<b class="mono">${r.length} of ${RULES.recommendedLength}+</b></li>` +
+    Object.entries(r.characters).map(([label, on]) =>
+      `<li class="${on ? 'on' : ''}"><i></i>${label}<b class="mono">${on ? 'Yes' : typed ? 'No' : 'Not yet'}</b></li>`).join('');
+
+  const tips = leaked ? ['Stop using this password everywhere, and change it on any account that has it.']
+    : !typed ? ['Your tips will appear here as you type.']
+    : r.suggestions.length ? r.suggestions
+    : ['No obvious weaknesses found. Use it for one account only.'];
+  if (tips.join('\n') !== lastTips) {
+    lastTips = tips.join('\n');
+    $('tips').replaceChildren(...tips.map(t => Object.assign(document.createElement('li'), { textContent: t })));
+  }
+  shield.set(level);
+  $('leak').disabled = !typed;
+}
+
+function note(text, kind = '') {
+  $('note').textContent = text;
+  $('note').className = kind;
+}
+
+// Every new password starts fresh, with no leak result from the one before.
+function changed() {
+  leaked = false;
+  note('');
+  render(); scan(); shield.pulse();
+}
+
+function scan() {
+  const card = $('card');
+  if (card.classList.contains('scan')) return;
+  card.classList.add('scan');
+}
+$('card').addEventListener('animationend', () => $('card').classList.remove('scan'));
+
+function setShown(on) {
+  pw.type = on ? 'text' : 'password';
+  show.textContent = on ? 'Hide' : 'Show';
+  show.setAttribute('aria-pressed', on);
+}
+
+// ---- The shield: guesses fly in and hit whichever rings are switched on ----
+const shield = (() => {
+  const cv = $('core'), c = cv.getContext('2d');
+  const COLOURS = ['#4f7d92', '#ff4f6e', '#ffb938', '#35e4ff', '#46ffa6'];
+  const BLOCK = [0, .15, .6, .96, 1];     // chance that a guess is stopped
+  const power = [0, 0, 0, 0];             // how lit each ring is, inside out
+  let W = 0, H = 0, R = 0, level = 0, hit = 0, last = 0, clock = 0, raf = 0, seen = true;
+  let shots = [], sparks = [], waves = [];
+  const radius = i => R * (.4 + i * .19);
+
+  const hex = (r, turn) => {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) c.lineTo(Math.cos(turn + i * Math.PI / 3) * r, Math.sin(turn + i * Math.PI / 3) * r);
+    c.closePath();
+  };
+  const burst = (x, y, colour, n) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 7, v = 40 + Math.random() * 130;
+      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, colour });
+    }
+  };
+
+  function update(dt) {
+    clock += dt;
+    hit = Math.max(0, hit - dt * 2.2);
+    power.forEach((p, i) => power[i] += ((i < level ? 1 : 0) - p) * Math.min(1, dt * 7));
+    if (level && shots.length < 26 && Math.random() < dt * 13) {
+      const a = Math.random() * Math.PI * 2;
+      shots.push({ a, d: Math.hypot(W, H) / 2, v: R * (.75 + Math.random() * .7), g: glyph(), stop: Math.random() < BLOCK[level] });
+    }
+    shots = shots.filter(s => {
+      s.d -= s.v * dt;
+      if (Math.random() < dt * 9) s.g = glyph();
+      const edge = s.stop ? radius(level - 1) : R * .2;
+      if (level && s.d > edge) return true;
+      burst(Math.cos(s.a) * s.d, Math.sin(s.a) * s.d, s.stop ? COLOURS[level] : COLOURS[1], s.stop ? 7 : 4);
+      if (!s.stop) hit = 1;
+      return false;
+    });
+    sparks = sparks.filter(s => { s.x += s.vx * dt; s.y += s.vy * dt; return (s.life -= dt * 2.4) > 0; });
+    waves = waves.filter(w => (w.r += dt * R * 2.2) < R * 1.5);
+  }
+
+  function draw() {
+    const k = cv.width / W, col = COLOURS[level];
+    c.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2);
+    c.clearRect(-W / 2, -H / 2, W, H);
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    glow.addColorStop(0, col + '55'); glow.addColorStop(1, col + '00');
+    c.fillStyle = glow; c.fillRect(-W / 2, -H / 2, W, H);
+
+    for (const w of waves) { hex(w.r, Math.PI / 6); c.globalAlpha = Math.max(0, 1 - w.r / (R * 1.5)) * .7; c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
+    for (let i = 0; i < 4; i++) {
+      const r = radius(i), turn = Math.PI / 6 + clock * (i % 2 ? -.12 : .12) * (1 + i * .25), p = power[i];
+      hex(r, turn);
+      c.setLineDash([3, 9]); c.globalAlpha = .65 * (1 - p); c.strokeStyle = '#4f7d92'; c.lineWidth = 1.5; c.stroke();
+      c.setLineDash([]);
+      if (p > .02) {
+        c.globalAlpha = p * .2; c.lineWidth = 13; c.strokeStyle = col; c.stroke();
+        c.globalAlpha = p; c.lineWidth = 2.5; c.stroke();
+        for (let j = 0; j < 6; j++) {
+          c.fillStyle = '#eaffff'; c.beginPath();
+          c.arc(Math.cos(turn + j * Math.PI / 3) * r, Math.sin(turn + j * Math.PI / 3) * r, 3.5, 0, 7); c.fill();
+        }
+      }
+    }
+    // Radar sweep
+    c.globalAlpha = .5; c.strokeStyle = col; c.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const a = clock * 1.1 - i * .035;
+      c.globalAlpha = .38 * (1 - i / 14); c.beginPath(); c.moveTo(Math.cos(a) * R * .27, Math.sin(a) * R * .27);
+      c.lineTo(Math.cos(a) * R * .97, Math.sin(a) * R * .97); c.stroke();
+    }
+    c.font = '600 15px "JetBrains Mono", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const s of shots) {
+      c.fillStyle = '#ff8298';
+      for (let j = 0; j < 4; j++) {
+        c.globalAlpha = j ? .32 - j * .08 : 1;
+        c.fillText(s.g, Math.cos(s.a) * (s.d + j * 13), Math.sin(s.a) * (s.d + j * 13));
+      }
+    }
+    for (const s of sparks) { c.globalAlpha = s.life; c.fillStyle = s.colour; c.fillRect(s.x - 1.5, s.y - 1.5, 3, 3); }
+
+    // Core with a padlock: open while the shield is weak or off
+    c.globalAlpha = 1; hex(R * .27, Math.PI / 6);
+    c.fillStyle = '#06121b'; c.fill();
+    c.globalAlpha = hit * .55; c.fillStyle = '#ff4f6e'; c.fill();
+    c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2.5; c.stroke();
+    const u = R * .1, up = u * .5 * (1 - power[2]);
+    c.lineWidth = u * .3; c.lineCap = 'round'; c.beginPath();
+    c.moveTo(-u * .62, u * .1); c.lineTo(-u * .62, -u * .5 - up); c.arc(0, -u * .5 - up, u * .62, Math.PI, 0);
+    c.lineTo(u * .62, -up * 1.1 + u * .1 * power[2]); c.stroke(); c.lineCap = 'butt';
+    c.fillStyle = col; c.fillRect(-u, 0, u * 2, u * 1.5);
+    c.fillStyle = '#06121b'; c.beginPath(); c.arc(0, u * .62, u * .22, 0, 7); c.fill(); c.fillRect(-u * .09, u * .62, u * .18, u * .45);
+  }
+
+  const frame = now => {
+    raf = 0;
+    update(Math.min(.05, Math.max(0, now - last) / 1000)); last = now;
+    draw(); wake();
+  };
+  const wake = () => { if (!raf && seen && !document.hidden && !calm.matches) raf = requestAnimationFrame(frame); };
+  const still = () => { power.forEach((_, i) => power[i] = i < level ? 1 : 0); shots = []; sparks = []; waves = []; hit = 0; draw(); };
+  const refresh = () => { if (!W) return; if (calm.matches) still(); else wake(); };
+
+  const sizer = new ResizeObserver(() => {
+    W = cv.clientWidth; H = cv.clientHeight; R = Math.min(W, H) * .5;
+    const k = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * k; cv.height = H * k;
+    if (W) { draw(); refresh(); }
+  });
+  sizer.observe(cv);
+  const watcher = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; refresh(); });
+  watcher.observe(cv);
+  document.addEventListener('visibilitychange', refresh);
+  calm.addEventListener('change', refresh);
+  return {
+    set(n) { level = n; if (!n) shots = []; refresh(); },
+    pulse() { if (!calm.matches && waves.length < 6) waves.push({ r: R * .27 }); },
+  };
+})();
+
+$('examples').innerHTML = EXAMPLES.map(([name], i) => `<button type="button" data-i="${i}">${name}</button>`).join('');
+$('examples').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) { pw.value = EXAMPLES[b.dataset.i][1]; setShown(true); example = true; changed(); }
+});
+// Examples and generated passwords are shown in the open, so hide again as soon as the user types something of their own.
+pw.addEventListener('input', () => { if (example || !pw.value) setShown(false); example = false; changed(); });
+show.addEventListener('click', () => { example = false; setShown(pw.type === 'password'); pw.focus(); });
+
+// Some websites, such as the online preview of this page, don't let pages contact other sites.
+let blocked = false;
+document.addEventListener('securitypolicyviolation', e => { if (e.blockedURI.includes('pwnedpasswords')) blocked = true; });
+
+$('leak').addEventListener('click', async () => {
+  const password = pw.value;
+  note('Checking known leaks…');
+  try {
+    const count = await countLeaks(password);
+    if (pw.value !== password) return;     // the user has typed something else since
+    leaked = count > 0;
+    if (leaked) note(`Found in data leaks ${count.toLocaleString()} ${count === 1 ? 'time' : 'times'}. Don’t use it, however strong it looks.`, 'bad');
+    else note('Not found in any known leak.', 'good');
+    render(); scan(); shield.pulse();
+  } catch (error) {
+    await new Promise(done => setTimeout(done, 100));
+    if (pw.value !== password) return;
+    note(blocked ? 'This online preview can’t contact the leak service. The check works in the downloaded copy of this page.'
+      : 'Couldn’t reach the leak service, so this password has not been checked. Try again in a moment.', 'bad');
+  }
+});
+
+$('make').addEventListener('click', async () => {
+  const password = generatePassword();
+  pw.value = password; setShown(true); example = true; changed();
+  try {
+    await navigator.clipboard.writeText(password);
+    note('Copied. Save it in a password manager before you use it.', 'good');
+  } catch (error) {
+    pw.focus(); pw.select();
+    note('Your new password is selected. Copy it, then save it in a password manager.', 'good');
+  }
+});
+
+if (typeof WORDS === 'undefined') {
+  // Without the word list the ratings would be too generous, so say so and stop.
+  pw.disabled = show.disabled = $('leak').disabled = $('make').disabled = true;
+  $('examples').parentElement.remove();
+  $('rating').removeAttribute('aria-hidden');
+  $('rating').textContent = 'The word list didn’t load';
+  $('bits').textContent = 'Refresh the page, and keep words.js in the same folder as this page.';
+} else {
+  render();
+  // Hold the heading's height so the page doesn't jump while it decodes.
+  const title = $('title');
+  title.style.height = title.offsetHeight + 'px';
+  decode(title, title.textContent, 900);
+  setTimeout(() => title.style.height = '', 1100);
+}
+}
+</script>
+</body>
+</html>
